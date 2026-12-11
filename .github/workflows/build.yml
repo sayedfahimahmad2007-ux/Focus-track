@@ -1,0 +1,50 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project zip
+        run: |
+          mkdir -p app_src
+          ZIP_FILE=$(ls *.zip | head -n 1)
+          unzip -q "$ZIP_FILE" -d app_src
+          if [ -d "app_src" ] && [ ! -f "app_src/pubspec.yaml" ]; then
+            SUBDIR=$(find app_src -maxdepth 2 -name "pubspec.yaml" | head -n 1 | xargs dirname)
+            if [ -n "$SUBDIR" ]; then
+              mv "$SUBDIR"/* app_src/ 2>/dev/null || true
+            fi
+          fi
+          ls -la app_src
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+
+      - name: Build APK
+        working-directory: app_src
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: app_src/build/app/outputs/flutter-apk/app-release.apk
